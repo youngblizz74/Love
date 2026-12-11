@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kipimo cha Upendo / Love Test</title>
+<style>
+:root{--bg:#1b1020;--card:#2a1633;--line:#4a2a57;--rose:#ff5d8f;--gold:#ffc46b;--txt:#fbe9f0;--mut:#b69cc2}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0,#3b1a45,var(--bg) 60%);color:var(--txt);font:16px/1.5 system-ui,sans-serif;display:flex;justify-content:center;padding:20px}
+main{width:100%;max-width:480px}
+h1,h2{font-family:Georgia,"Iowan Old Style",serif;font-weight:700;line-height:1.2;margin:.2em 0 .5em}
+h1{font-size:2rem}h2{font-size:1.4rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.btn{display:block;width:100%;margin:10px 0;padding:14px;border-radius:12px;border:1px solid var(--line);background:#36204380;color:var(--txt);font-size:1rem;text-align:left;cursor:pointer}
+.btn:hover,.btn:focus-visible{border-color:var(--rose);outline:none}
+.btn.main{background:var(--rose);color:#2a0b17;border-color:var(--rose);font-weight:700;text-align:center}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#1b1020;color:var(--txt);font-size:1.1rem}
+.bar{height:6px;background:var(--line);border-radius:6px;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--rose);border-radius:6px;transition:width .3s}
+.top{display:flex;justify-content:space-between;color:var(--mut);font-size:.9rem}
+#timer{color:var(--gold);font-variant-numeric:tabular-nums}
+.big{font:700 4rem Georgia,serif;color:var(--gold);text-align:center;margin:.1em 0}
+video,canvas,img.p{width:100%;border-radius:12px;margin:10px 0;background:#000}
+.L{font:700 5rem Georgia,serif;text-align:center;color:var(--rose)}
+pre{white-space:pre-wrap;background:#1b1020;border-radius:12px;padding:14px;font:inherit}
+.mut{color:var(--mut);font-size:.9rem}
+.hide{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main><div id="app" class="card"></div></main>
+<script>
+// ====== WEKA LINK YA GROUP HAPA / PUT YOUR GROUP LINK HERE ======
+const GROUP_LINK = "[link]";
+const TOTAL_SECONDS = 30*60;
+
+const UI = {
+ sw:{pickRel:"Unataka kupima upendo kwa nani?",g:"Girlfriend (mpenzi wa kike)",b:"Boyfriend (mpenzi wa kiume)",f:"Rafiki",
+  nameQ:"Andika jina la huyo mtu",ph:"Jina...",next:"Endelea",start:"Anza kipimo",intro:"Kipimo kinachukua takriban dakika 30. Jibu kwa ukweli.",
+  scale:["Hapana kabisa","Mara chache","Mara nyingi","Daima"],q:"Swali",
+  photoT:"Kazi ya kwanza: Picha",photoD:l=>`Chora herufi "${l}" mahali popote (udongo, karatasi, ukuta). Kisha piga picha ya herufi hiyo kuthibitisha.`,
+  cam:"Piga picha (washa camera)",snap:"Piga sasa",camErr:"Camera haikuruhusiwa. Ruhusu camera kwenye settings kisha jaribu tena.",retake:"Piga upya",
+  voiceT:"Kazi ya pili: Sauti",voiceD:n=>`Rekodi sauti ukimwambia ${n} maneno ya moyoni.`,rec:"Anza kurekodi",stop:"Acha kurekodi",micErr:"Microphone haikuruhusiwa.",rerec:"Rekodi upya",
+  skip:"Maliza kazi hii",time:"Muda umeisha!",resT:"Matokeo",send:"Tuma kwenye group",copied:"Ujumbe umenakiliwa. Bandika kwenye group.",
+  msg:(n,p,w,t)=>`💖 Matokeo ya Kipimo cha Upendo\n${w} wangu: ${n}\nKiwango cha upendo: ${p}%\n${t}`,
+  lvl:p=>p>=85?"Upendo wa dhati sana! 🔥":p>=65?"Upendo mkubwa na wa kweli 💞":p>=40?"Upendo upo, unahitaji kukuzwa 🌱":"Bado safari ndefu ya kupendana 🌧️",
+  w:{g:"Girlfriend",b:"Boyfriend",f:"Rafiki"}},
+ en:{pickRel:"Who do you want to measure your love for?",g:"Girlfriend",b:"Boyfriend",f:"Friend",
+  nameQ:"Enter that person's name",ph:"Name...",next:"Continue",start:"Start test",intro:"The test takes about 30 minutes. Answer honestly.",
+  scale:["Never","Rarely","Often","Always"],q:"Question",
+  photoT:"Task one: Photo",photoD:l=>`Draw the letter "${l}" anywhere (soil, paper, a wall). Then take a photo of it to prove it.`,
+  cam:"Take photo (allow camera)",snap:"Capture",camErr:"Camera was not allowed. Allow it in settings and try again.",retake:"Retake",
+  voiceT:"Task two: Voice",voiceD:n=>`Record your voice telling ${n} what's in your heart.`,rec:"Start recording",stop:"Stop recording",micErr:"Microphone was not allowed.",rerec:"Record again",
+  skip:"Finish this task",time:"Time is up!",resT:"Result",send:"Send to group",copied:"Message copied. Paste it in the group.",
+  msg:(n,p,w,t)=>`💖 Love Test Result\nMy ${w}: ${n}\nLove level: ${p}%\n${t}`,
+  lvl:p=>p>=85?"Deep, devoted love! 🔥":p>=65?"Strong and real love 💞":p>=40?"Love is there, let it grow 🌱":"A long road to grow closer 🌧️",
+  w:{g:"girlfriend",b:"boyfriend",f:"friend"}}
+};
+// Maswali: {n} = jina. R = ya wapenzi wote, kisha ya ziada kwa g / b, na f kwa rafiki
+const Q = {
+ sw:{R:["Unamfikiria {n} unapoamka asubuhi?","Unafurahi jina la {n} likitokea kwenye simu yako?","Uko tayari kuacha jambo lako kumsaidia {n}?","Unamwambia {n} ukweli hata kama ni mgumu?","Unamsamehe {n} anapokosea?","Unaota maisha ya baadaye ukiwa na {n}?","Unamjali {n} hata siku ukiwa umechoka?","Unamkumbuka {n} mnapotengana hata kwa muda mfupi?"],
+  g:["Unamsikiliza {n} bila kumkatisha anapoongea?","Unajivunia kumtambulisha {n} kwa familia yako?","Ungemchagua {n} tena ukianza upya?","Unamfanya {n} ajisikie salama na kuthaminiwa?"],
+  b:["Unamtia moyo {n} kwenye malengo yake?","Unamheshimu {n} hata mkigombana?","Ungemchagua {n} tena ukianza upya?","Unamwamini {n} bila kumpeleleza?"],
+  f:["Unafurahi kutumia muda na {n}?","Ukiwa na shida, {n} ndiye wa kwanza kumwambia?","Unamsaidia {n} hata asipoomba?","Unashangilia {n} anapofanikiwa bila wivu?","Unaweza kutunza siri ya {n} kabisa?","Unamsamehe {n} haraka akikukosea?","Unamtetea {n} asipokuwepo?","Unamkumbuka {n} siku za sikukuu?","Unamwambia {n} ukweli hata unapouma?","Unaweza kumkopesha {n} kitu bila kuhofu?","Urafiki wako na {n} umedumu kwa heshima?","Ungemchagua {n} tena kuwa rafiki yako?"]},
+ en:{R:["Do you think of {n} when you wake up?","Are you happy when {n}'s name shows on your phone?","Would you drop your plans to help {n}?","Do you tell {n} the truth even when it's hard?","Do you forgive {n} when they make mistakes?","Do you dream of a future with {n}?","Do you care for {n} even on tired days?","Do you miss {n} even after a short time apart?"],
+  g:["Do you listen to {n} without interrupting?","Are you proud to introduce {n} to your family?","Would you choose {n} again if you started over?","Do you make {n} feel safe and valued?"],
+  b:["Do you encourage {n} in their goals?","Do you respect {n} even during arguments?","Would you choose {n} again if you started over?","Do you trust {n} without checking up on them?"],
+  f:["Do you enjoy spending time with {n}?","When in trouble, is {n} the first you tell?","Do you help {n} even without being asked?","Do you celebrate {n}'s wins without envy?","Can you keep {n}'s secrets for good?","Do you forgive {n} quickly when they hurt you?","Do you defend {n} when they're not around?","Do you remember {n} on special days?","Do you tell {n} the truth even when it stings?","Would you lend {n} something without worry?","Has your friendship with {n} lasted with respect?","Would you choose {n} as a friend again?"]}
+};
+
+const S = {lang:"sw",rel:null,name:"",steps:[],i:0,score:0,left:TOTAL_SECONDS,photo:null,voice:null,tick:null,stream:null};
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const T = () => UI[S.lang];
+const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function screenLang(){
+ app.innerHTML=`<h1>Kipimo cha Upendo<br>Love Test</h1><p class="mut">Chagua lugha / Choose language</p>
+ <button class="btn" data-l="sw">Kiswahili</button><button class="btn" data-l="en">English</button>`;
+ app.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.l;document.documentElement.lang=S.lang;screenRel()});
+}
+function screenRel(){
+ app.innerHTML=`<h2>${T().pickRel}</h2>`+["g","b","f"].map(k=>`<button class="btn" data-r="${k}">${T()[k]}</button>`).join("");
+ app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{S.rel=b.dataset.r;screenName()});
+}
+function screenName(){
+ app.innerHTML=`<h2>${T().nameQ}</h2><input id="nm" maxlength="30" placeholder="${T().ph}" autocomplete="off">
+ <p class="mut">${T().intro}</p><button class="btn main" id="go">${T().start}</button>`;
+ $("#go").onclick=()=>{const v=$("#nm").value.trim();if(!v){$("#nm").focus();return}S.name=v;startQuiz()};
+}
+function startQuiz(){
+ const bank = S.rel==="f" ? Q[S.lang].f : Q[S.lang].R.concat(Q[S.lang][S.rel]);
+ const qs = bank.map((t,i)=>({t:"q",x:t.replaceAll("{n}",S.name)}));
+ // weka kazi: picha baada ya swali la 5, sauti baada ya swali la 10
+ S.steps = [...qs.slice(0,5),{t:"photo"},...qs.slice(5,10),{t:"voice"},...qs.slice(10)];
+ S.qCount = qs.length; S.i=0; S.score=0; S.left=TOTAL_SECONDS;
+ S.tick=setInterval(()=>{S.left--;const el=$("#timer");if(el)el.textContent=fmt(S.left);if(S.left<=0){clearInterval(S.tick);finish(true)}},1000);
+ step();
+}
+const fmt = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+function head(){
+ return `<div class="top"><span>${S.i+1}/${S.steps.length}</span><span id="timer">${fmt(S.left)}</span></div>
+ <div class="bar"><i style="width:${S.i/S.steps.length*100}%"></i></div>`;
+}
+function step(){
+ stopStream();
+ if(S.i>=S.steps.length) return finish(false);
+ const s=S.steps[S.i];
+ if(s.t==="q"){
+  app.innerHTML=head()+`<h2>${esc(s.x)}</h2>`+T().scale.map((a,k)=>`<button class="btn" data-k="${k}">${a}</button>`).join("");
+  app.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{S.score+=+b.dataset.k;S.i++;step()});
+ } else if(s.t==="photo") taskPhoto(); else taskVoice();
+}
+function stopStream(){ if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null} }
+function nextBtn(){ return `<button class="btn" id="nx">${T().skip}</button>`; }
+function bindNext(){ $("#nx").onclick=()=>{S.i++;step()} }
+
+function taskPhoto(){
+ const L=S.name[0].toUpperCase();
+ app.innerHTML=head()+`<h2>${T().photoT}</h2><div class="L">${esc(L)}</div><p>${T().photoD(esc(L))}</p>
+ <div id="cam"><button class="btn main" id="open">${T().cam}</button></div><p class="mut hide" id="err"></p>${nextBtn()}`;
+ bindNext();
+ $("#open").onclick=async()=>{
+  try{
+   // inaomba camera + microphone kwa pamoja, ili mic itumike baadaye
+   try{S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:true})}
+   catch(e){S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})}
+   $("#cam").innerHTML=`<video id="v" autoplay playsinline muted></video><button class="btn main" id="snap">${T().snap}</button>`;
+   $("#v").srcObject=S.stream;
+   $("#snap").onclick=()=>{
+    const v=$("#v"),c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);
+    S.photo=c.toDataURL("image/jpeg",.8);S.stream.getAudioTracks().forEach(t=>t.stop());stopStream();
+    $("#cam").innerHTML=`<img class="p" src="${S.photo}" alt=""><button class="btn" id="re">${T().retake}</button>`;
+    $("#re").onclick=taskPhoto;
+   };
+  }catch(e){const er=$("#err");er.textContent=T().camErr;er.classList.remove("hide")}
+ };
+}
+function taskVoice(){
+ app.innerHTML=head()+`<h2>${T().voiceT}</h2><p>${T().voiceD(esc(S.name))}</p>
+ <div id="vr"><button class="btn main" id="rec">${T().rec}</button></div><p class="mut hide" id="err"></p>${nextBtn()}`;
+ bindNext();
+ let mr,chunks=[];
+ $("#rec").onclick=async()=>{
+  try{
+   S.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   mr=new MediaRecorder(S.stream);chunks=[];
+   mr.ondataavailable=e=>chunks.push(e.data);
+   mr.onstop=()=>{S.voice=new Blob(chunks,{type:mr.mimeType||"audio/webm"});stopStream();
+    $("#vr").innerHTML=`<audio controls src="${URL.createObjectURL(S.voice)}" style="width:100%"></audio><button class="btn" id="rr">${T().rerec}</button>`;
+    $("#rr").onclick=taskVoice};
+   mr.start();
+   $("#vr").innerHTML=`<button class="btn main" id="st">${T().stop}</button>`;
+   $("#st").onclick=()=>mr.stop();
+  }catch(e){const er=$("#err");er.textContent=T().micErr;er.classList.remove("hide")}
+ };
+}
+function finish(timeout){
+ clearInterval(S.tick);stopStream();
+ const pct=Math.round(S.score/(S.qCount*3)*100);
+ const text=T().msg(S.name,pct,T().w[S.rel],T().lvl(pct));
+ app.innerHTML=`<h2>${timeout?T().time+" ":""}${T().resT}</h2><div class="big">${pct}%</div>
+ ${S.photo?`<img class="p" src="${S.photo}" alt="">`:""}<pre>${esc(text)}</pre>
+ <button class="btn main" id="snd">${T().send}</button><p class="mut hide" id="ok">${T().copied}</p>`;
+ $("#snd").onclick=async()=>{
+  try{await navigator.clipboard.writeText(text)}catch(e){}
+  $("#ok").classList.remove("hide");
+  try{
+   const files=[];
+   if(S.photo){const b=await (await fetch(S.photo)).blob();files.push(new File([b],"photo.jpg",{type:"image/jpeg"}))}
+   if(S.voice)files.push(new File([S.voice],"voice."+(S.voice.type.includes("mp4")?"m4a":"webm"),{type:S.voice.type}));
+   if(navigator.canShare&&files.length&&navigator.canShare({files})) await navigator.share({text,files});
+  }catch(e){}
+  if(/^https?:\/\//.test(GROUP_LINK)) window.open(GROUP_LINK,"_blank");
+ };
+}
+screenLang();
+</script>
+</body>
+</html>
